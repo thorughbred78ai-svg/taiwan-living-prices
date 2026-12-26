@@ -9,8 +9,7 @@ Verify a downloaded release:
 ```bash
 sha256sum -c SHA256SUMS
 cosign verify-blob --key cosign.pub \
-  --bundle taiwan-living-prices-x86_64-unknown-linux-gnu.tar.gz.cosign.bundle \
-  taiwan-living-prices-x86_64-unknown-linux-gnu.tar.gz
+  --bundle SHA256SUMS.cosign.bundle SHA256SUMS
 ```
 
 Release 附 SHA256SUMS 與 cosign bundle；私鑰由維護者離線保管、不入 repo，
