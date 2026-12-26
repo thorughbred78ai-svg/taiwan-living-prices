@@ -1,3 +1,19 @@
+# Taiwan Living Prices — Fuel, food and CPI at a glance
+
+> **Pain point:** Household costs hide in separate agency releases. This tracks CPC fuel, wholesale produce prices and DGBAS CPI in one bilingual dashboard.
+
+[English](#english) | [繁體中文](#zh-tw)
+
+**One-line install:** `git clone https://github.com/thorughbred78ai-svg/taiwan-living-prices && cd taiwan-living-prices && cargo run --release → http://127.0.0.1:8929`
+
+![screenshot](docs/screenshot.png)
+
+**Ecosystem:** [Taiwan GIS AI](https://github.com/thorughbred78ai-svg/taiwan-gis-ai) · [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/)
+
+---
+
+<a id="zh-tw"></a>
+
 # 台灣民生物價平台 / Taiwan Living Prices
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
