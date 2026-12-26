@@ -13,3 +13,10 @@ serde_json 1, mimalloc 3 (optional, default). Full inventory: `docs/SBOM.md`.
   is used to construct upstream URLs except fixed date windows and the
   validated basket/alert parameters.
 - 上游端點寫死於程式（中油/農業部/主計總處）；使用者輸入不參與上游 URL 組裝。
+- After publication on 2026-12-26: GitHub Dependabot alerts = 0,
+  secret-scanning alerts = 0; secret scanning and push protection enabled.
+  Non-provider patterns / validity checks could not be enabled via API on
+  this account (remained disabled).
+- 發布後（2026-12-26）：Dependabot alerts 0、secret-scanning alerts 0；
+  secret scanning 與 push protection 已啟用；non-provider patterns 與
+  validity checks 以 API 啟用未成功（維持 disabled）。
