@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣民生物價 / Taiwan Living Prices</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--unknown:#64748b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px;max-width:1100px;margin:auto}
+h1{font-size:22px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;line-height:1.6}
+main{max-width:1100px;margin:auto;padding:0 20px 40px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+button{background:var(--accent);color:#082f49;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+button.ghost{background:var(--card);color:var(--text);border:1px solid #334155}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+.card .v{font-size:28px;font-weight:800}.card .k{color:var(--muted);font-size:13px}
+h2{font-size:17px;margin:22px 0 10px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #334155}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#0f172a;background:var(--unknown);color:#fff}
+.ok{background:var(--ok);color:#0f172a}.partial,.stale_cache{background:var(--warn);color:#0f172a}
+.unknown{background:var(--unknown);color:#fff}.triggered{background:var(--bad);color:#fff}
+.not_triggered{background:var(--ok);color:#0f172a}.not_connected{background:var(--unknown);color:#fff}
+.up{color:#f87171;font-weight:700}.down{color:#4ade80;font-weight:700}.flat{color:var(--muted)}
+.note{color:var(--muted);font-size:13px;line-height:1.7;margin-top:10px}
+a{color:var(--accent)}
+input,select{background:#0f172a;color:var(--text);border:1px solid #334155;border-radius:8px;padding:7px 10px}
+.qty{width:70px}
+svg{width:100%;height:140px;background:#0f172a;border-radius:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h1 id="t-title"></h1>
+<div class="sub" id="t-sub"></div>
+<div class="bar">
+<button id="btn-refresh"></button>
+<button class="ghost" id="btn-lang"></button>
+<a href="/api/export.csv"><button class="ghost" id="btn-csv"></button></a>
+</div>
+<div class="sub" id="meta"></div>
+</header>
+<main>
+<section class="cards" id="cards"></section>
+
+<h2 id="h-fuel"></h2>
+<div class="card"><div class="sub" id="fuel-meta"></div><div id="fuel-chart"></div>
+<div class="note" id="fuel-note"></div></div>
+<table><thead><tr><th id="th-fuel-item"></th><th id="th-fuel-price"></th><th id="th-fuel-unit"></th><th id="th-fuel-date"></th></tr></thead>
+<tbody id="fuel-rows"></tbody></table>
+
+<h2 id="h-agri"></h2>
+<div class="sub" id="agri-meta"></div>
+<div class="card"><div class="k" id="k-basket-chart"></div><div id="basket-chart"></div>
+<div class="note" id="basket-note"></div></div>
+<table><thead><tr><th id="th-agri-item"></th><th id="th-agri-price"></th><th id="th-agri-date"></th><th id="th-agri-week"></th><th id="th-agri-qty"></th></tr></thead>
+<tbody id="agri-rows"></tbody></table>
+<div class="row"><button id="btn-basket"></button><span id="basket-result"></span></div>
+
+<h2 id="h-cpi"></h2>
+<div class="sub" id="cpi-meta"></div>
+<div class="card"><div class="k" id="k-cpi-chart"></div><div id="cpi-chart"></div></div>
+<table><thead><tr><th id="th-cpi-item"></th><th id="th-cpi-value"></th><th id="th-cpi-yoy"></th><th id="th-cpi-period"></th></tr></thead>
+<tbody id="cpi-rows"></tbody></table>
+
+<h2 id="h-alerts"></h2>
+<div class="card">
+<div class="sub" id="alerts-demo"></div>
+<div class="row">
+<select id="alert-item"></select>
+<input id="alert-threshold" type="number" value="10" min="0" step="1" style="width:90px">
+<span id="alert-pct-label"></span>
+<button id="btn-alert-add"></button>
+</div>
+<div id="alerts-list"></div>
+</div>
+
+<h2 id="h-sources"></h2>
+<table><thead><tr><th id="th-src-name"></th><th id="th-src-status"></th><th id="th-src-detail"></th><th id="th-src-link"></th></tr></thead>
+<tbody id="src-rows"></tbody></table>
+
+<div class="note" id="disclaimer"></div>
+</main>
+<script>
+const T = {
+zh:{title:"台灣民生物價平台",sub:"中油牌價、農產品批發價、CPI 物價指數——官方開放資料，免金鑰；無法判讀不代表價格未變",
+refresh:"重新整理",lang:"English",csv:"匯出 CSV",loading:"載入中（首次抓取 CPI 約 15.8MB，可能需數十秒）…",
+fuel:"中油牌價",agri:"農產品批發價（農業部）",cpi:"消費者物價指數 CPI（主計總處）",
+alerts:"漲幅警示訂閱（demo）",sources:"資料來源與串接狀態",
+item:"品項",price:"價格",unit:"單位",effDate:"牌價生效日",latestDate:"最新交易日",weekChange:"本週漲跌（約7天）",
+qty:"籃子公斤數",value:"指數值",yoy:"年增率 %",period:"期別",srcName:"來源",srcStatus:"狀態",srcDetail:"說明",srcLink:"官方連結",
+official:"官方",connected:"已串接",notConnected:"未串接",unknown:"無法判讀",
+basketChart:"民生籃子批發成本趨勢（demo，預設公斤數）",cpiChart:"CPI 總指數趨勢（近25個月）",
+basketBtn:"以目前公斤數估算籃子",basketResult:"籃子估算（demo，批發價）",
+alertAdd:"新增警示",alertPct:"% 漲幅門檻（本週）",alertDel:"刪除",
+triggered:"已觸發",not_triggered:"未觸發",statusUnknown:"無法判讀",
+card95:"95無鉛汽油",cardBasket:"籃子批發成本（demo）",cardCpi:"CPI 總指數",cardCpiYoy:"CPI 年增率",
+perLitre:"元/公升",fetchedAt:"抓取時間",latest:"最新",weekAgo:"約一週前",noData:"無資料（無法判讀）",
+fuelHistNote:"中油僅公布目前牌價，趨勢為本機快照累積，初期點數少屬正常。",
+basketNote:"批發平均價乘公斤數的 demo 估算，非超市零售總價；休市日無交易。",
+alertsDemo:"本機 demo 訂閱、本機判讀，未連接任何官方通知；資料不足時顯示無法判讀，不顯示未觸發。"},
+en:{title:"Taiwan Living Prices",sub:"CPC fuel list prices, MOA wholesale produce prices and DGBAS CPI from keyless official open data; unknown never means prices are unchanged",
+refresh:"Refresh",lang:"Zh-TW",csv:"Export CSV",loading:"Loading (first CPI fetch is about 15.8MB and may take tens of seconds)...",
+fuel:"CPC fuel list prices",agri:"Wholesale produce prices (MOA)",cpi:"Consumer price index (DGBAS)",
+alerts:"Price-rise alert subscriptions (demo)",sources:"Data sources and connection status",
+item:"Item",price:"Price",unit:"Unit",effDate:"Effective date",latestDate:"Latest trading day",weekChange:"Weekly change (about 7 days)",
+qty:"Basket kg",value:"Index",yoy:"YoY %",period:"Period",srcName:"Source",srcStatus:"Status",srcDetail:"Detail",srcLink:"Official link",
+official:"Official",connected:"Connected",notConnected:"Not connected",unknown:"Unknown",
+basketChart:"Living basket wholesale cost trend (demo, default kg)",cpiChart:"CPI all-items trend (last 25 months)",
+basketBtn:"Estimate basket with current kg",basketResult:"Basket estimate (demo, wholesale)",
+alertAdd:"Add alert",alertPct:"% weekly rise threshold",alertDel:"Delete",
+triggered:"Triggered",not_triggered:"Not triggered",statusUnknown:"Unknown",
+card95:"95 unleaded gasoline",cardBasket:"Basket wholesale cost (demo)",cardCpi:"CPI all items",cardCpiYoy:"CPI YoY",
+perLitre:"NT$/litre",fetchedAt:"Fetched at",latest:"Latest",weekAgo:"About a week ago",noData:"No data (unknown)",
+fuelHistNote:"CPC publishes current list prices only; the trend is accumulated local snapshots, so few points at first is expected.",
+basketNote:"Demo estimate: wholesale average prices times kilograms, not a supermarket retail total; closed-market days have no trades.",
+alertsDemo:"Local demo subscription and local evaluation; no official notification is connected. Insufficient data shows Unknown, never Not triggered."}
+};
+let lang = "zh", data = null;
+const $ = id => document.getElementById(id);
+const t = () => T[lang];
+const nm = o => lang === "zh" ? (o.name_zh || "") : (o.name_en || "");
+const fmt = v => v === null || v === undefined ? t().unknown : Number(v).toFixed(2);
+function pct(v){
+  if(v === null || v === undefined) return `<span class="flat">${t().unknown}</span>`;
+  const cls = v > 0 ? "up" : (v < 0 ? "down" : "flat");
+  const sign = v > 0 ? "+" : "";
+  return `<span class="${cls}">${sign}${Number(v).toFixed(2)}%</span>`;
+}
+function chart(points, color){
+  const vals = points.map(p => p.v).filter(v => v !== null && v !== undefined);
+  if(vals.length === 0) return `<div class="note">${t().noData}</div>`;
+  if(vals.length === 1){ const p = points.find(p => p.v !== null && p.v !== undefined);
+    return `<div class="note">${p.d}: ${fmt(p.v)}</div>`; }
+  const min = Math.min(...vals), max = Math.max(...vals), span = (max - min) || 1;
+  const W = 1000, H = 140, pad = 12;
+  const pts = points.filter(p => p.v !== null && p.v !== undefined).map((p,i,arr) =>
+    `${(pad + i * (W - 2*pad) / Math.max(arr.length-1,1)).toFixed(1)},${(H - pad - (p.v-min)/span*(H-2*pad)).toFixed(1)}`).join(" ");
+  const first = points.find(p => p.v !== null && p.v !== undefined);
+  const last = [...points].reverse().find(p => p.v !== null && p.v !== undefined);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline fill="none" stroke="${color}" stroke-width="3" points="${pts}"/></svg>
+  <div class="note">${first.d}: ${fmt(first.v)} → ${last.d}: ${fmt(last.v)}</div>`;
+}
+function badge(status){
+  const label = {ok:"OK",partial:"Partial",stale_cache:"Stale cache",unknown:t().unknown}[status] || status;
+  return `<span class="badge ${status}">${label}</span>`;
+}
+function renderStatic(){
+  const x = t();
+  document.documentElement.lang = lang === "zh" ? "zh-TW" : "en";
+  $("t-title").textContent = x.title; $("t-sub").textContent = x.sub;
+  $("btn-refresh").textContent = x.refresh; $("btn-lang").textContent = x.lang; $("btn-csv").textContent = x.csv;
+  $("h-fuel").textContent = x.fuel; $("h-agri").textContent = x.agri; $("h-cpi").textContent = x.cpi;
+  $("h-alerts").textContent = x.alerts; $("h-sources").textContent = x.sources;
+  $("th-fuel-item").textContent = x.item; $("th-fuel-price").textContent = x.price;
+  $("th-fuel-unit").textContent = x.unit; $("th-fuel-date").textContent = x.effDate;
+  $("th-agri-item").textContent = x.item; $("th-agri-price").textContent = x.price;
+  $("th-agri-date").textContent = x.latestDate; $("th-agri-week").textContent = x.weekChange; $("th-agri-qty").textContent = x.qty;
+  $("th-cpi-item").textContent = x.item; $("th-cpi-value").textContent = x.value;
+  $("th-cpi-yoy").textContent = x.yoy; $("th-cpi-period").textContent = x.period;
+  $("th-src-name").textContent = x.srcName; $("th-src-status").textContent = x.srcStatus;
+  $("th-src-detail").textContent = x.srcDetail; $("th-src-link").textContent = x.srcLink;
+  $("k-basket-chart").textContent = x.basketChart; $("k-cpi-chart").textContent = x.cpiChart;
+  $("btn-basket").textContent = x.basketBtn; $("btn-alert-add").textContent = x.alertAdd;
+  $("alert-pct-label").textContent = x.alertPct; $("alerts-demo").textContent = x.alertsDemo;
+  $("fuel-note").textContent = x.fuelHistNote; $("basket-note").textContent = x.basketNote;
+}
+function render(){
+  renderStatic();
+  if(!data) return;
+  const x = t();
+  $("meta").textContent = `${x.fetchedAt}: ${new Date(data.generated_at*1000).toLocaleString(lang==="zh"?"zh-TW":"en-US")}`;
+  const fuel95 = (data.fuel.items||[]).find(i => i.name_en === "95 unleaded gasoline");
+  const basketLatest = (data.agri.basket_series||[]).slice(-1)[0];
+  const cpiTotal = (data.cpi.items||[]).find(i => i.id === "total");
+  $("cards").innerHTML = [
+    [x.card95, fuel95 ? `${fmt(fuel95.price)} ${x.perLitre}` : x.unknown],
+    [x.cardBasket, basketLatest ? `NT$ ${fmt(basketLatest.cost)} (${basketLatest.date})` : x.unknown],
+    [x.cardCpi, cpiTotal && cpiTotal.latest ? `${fmt(cpiTotal.latest.value)} (${cpiTotal.latest.period})` : x.unknown],
+    [x.cardCpiYoy, cpiTotal && cpiTotal.latest ? pct(cpiTotal.latest.yoy_pct) : x.unknown],
+  ].map(([k,v]) => `<div class="card"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+  $("fuel-meta").innerHTML = `${badge(data.fuel.status)} ${lang==="zh"?data.fuel.source_zh:data.fuel.source_en}`;
+  const hist95 = (data.fuel.history||[]).map(h => {
+    const it = (h.items||[]).find(i => i.name_en === "95 unleaded gasoline");
+    return {d: it ? (it.effective_date||"") : "", v: it ? it.price : null};
+  });
+  $("fuel-chart").innerHTML = chart(hist95, "#38bdf8");
+  $("fuel-rows").innerHTML = (data.fuel.items||[]).map(i =>
+    `<tr><td>${nm(i)}</td><td>${fmt(i.price)}</td><td>${lang==="zh"?i.unit_zh:i.unit_en}</td><td>${i.effective_date||x.unknown}</td></tr>`).join("")
+    || `<tr><td colspan="4">${x.noData}</td></tr>`;
+
+  $("agri-meta").innerHTML = `${badge(data.agri.status)} ${lang==="zh"?data.agri.source_zh:data.agri.source_en} · ${x.latestDate}: ${data.agri.latest_date||x.unknown}`;
+  $("basket-chart").innerHTML = chart((data.agri.basket_series||[]).map(p=>({d:p.date,v:p.cost})), "#4ade80");
+  $("agri-rows").innerHTML = (data.agri.items||[]).map(i =>
+    `<tr><td>${nm(i)}</td><td>${i.latest?fmt(i.latest.price):x.unknown} ${lang==="zh"?i.unit_zh:i.unit_en}</td>
+     <td>${i.latest?i.latest.date:x.unknown}</td><td>${pct(i.change_pct_week)}</td>
+     <td><input class="qty" id="qty-${i.id}" type="number" min="0" step="0.5" value="${i.default_qty_kg}"></td></tr>`).join("")
+    || `<tr><td colspan="5">${x.noData}</td></tr>`;
+  $("alert-item").innerHTML = (data.agri.items||[]).map(i=>`<option value="${i.id}">${nm(i)}</option>`).join("");
+
+  $("cpi-meta").innerHTML = `${badge(data.cpi.status)} ${lang==="zh"?data.cpi.source_zh:data.cpi.source_en} · ${lang==="zh"?(data.cpi.base_zh||""):(data.cpi.base_en||"")}`;
+  $("cpi-chart").innerHTML = cpiTotal ? chart(cpiTotal.series.map(p=>({d:p.period,v:p.value})), "#facc15") : x.noData;
+  $("cpi-rows").innerHTML = (data.cpi.items||[]).map(i =>
+    `<tr><td>${nm(i)}</td><td>${i.latest?fmt(i.latest.value):x.unknown}</td>
+     <td>${i.latest?pct(i.latest.yoy_pct):x.unknown}</td><td>${i.latest?i.latest.period:x.unknown}</td></tr>`).join("")
+    || `<tr><td colspan="4">${x.noData}</td></tr>`;
+
+  $("alerts-list").innerHTML = (data.alerts||[]).map(a => {
+    const label = a.status === "triggered" ? x.triggered : (a.status === "not_triggered" ? x.not_triggered : x.statusUnknown);
+    return `<div class="row"><span>${nm(a)} ≥ ${a.threshold_pct}%</span>
+      <span class="badge ${a.status}">${label}</span><span>${x.weekChange}: ${pct(a.change_pct_week)}</span>
+      <button class="ghost" onclick="delAlert(${a.id})">${x.alertDel}</button></div>`;
+  }).join("");
+  $("src-rows").innerHTML = (data.sources||[]).map(s =>
+    `<tr><td>${nm(s)}</td><td><span class="badge ${s.connected?"ok":"not_connected"}">${s.connected?x.connected:x.notConnected}</span></td>
+     <td>${lang==="zh"?s.detail_zh:s.detail_en}</td>
+     <td><a href="${s.official_url}" target="_blank" rel="noopener">${x.official}</a></td></tr>`).join("");
+  $("disclaimer").textContent = lang === "zh" ? data.disclaimer_zh : data.disclaimer_en;
+}
+async function load(){
+  $("meta").textContent = t().loading;
+  const r = await fetch("/api/overview");
+  data = await r.json();
+  render();
+}
+async function delAlert(id){
+  await fetch("/api/alerts/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  load();
+}
+$("btn-refresh").onclick = load;
+$("btn-lang").onclick = () => { lang = lang === "zh" ? "en" : "zh"; render(); };
+$("btn-basket").onclick = async () => {
+  const qs = (data.agri.items||[]).map(i => `qty_${i.id}=${encodeURIComponent($("qty-"+i.id).value)}`).join("&");
+  const r = await fetch("/api/basket?" + qs);
+  const b = await r.json();
+  $("basket-result").innerHTML = b.latest
+    ? `${t().basketResult}: NT$ ${fmt(b.latest.cost)} (${b.latest.date}) · ${t().weekAgo}: ${b.week_ago?("NT$ "+fmt(b.week_ago.cost)+" ("+b.week_ago.date+")"):t().unknown} · ${pct(b.change_pct_week)}`
+    : t().noData;
+};
+$("btn-alert-add").onclick = async () => {
+  await fetch("/api/alerts",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({item_id:$("alert-item").value,threshold_pct:Number($("alert-threshold").value),direction:"rise"})});
+  load();
+};
+renderStatic();
+load();
+</script>
+</body>
+</html>

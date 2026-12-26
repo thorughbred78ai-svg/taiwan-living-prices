@@ -1,0 +1,98 @@
+# 台灣民生物價平台 / Taiwan Living Prices
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-axum-orange.svg)](https://www.rust-lang.org/)
+[![Creator](https://img.shields.io/badge/Creator-HHHuang-blue.svg)](https://github.com/thorughbred78ai-svg)
+
+[繁體中文](#繁體中文) | [English](#english)
+
+![screenshot](docs/screenshot.png)
+
+## 繁體中文
+
+東西變貴了嗎？本平台把中油牌價、農產品批發價、CPI 物價指數三個官方開放
+資料（全部免金鑰）放在同一頁：目前價格、趨勢圖、本週漲跌、民生籃子估算
+（demo）、CSV 匯出、漲幅警示訂閱（demo）。抓不到就標「無法判讀」，不假造。
+
+### 功能
+- 中油牌價：98/95/92 無鉛、酒精汽油、超級柴油等目前牌價與生效日；中油僅
+  公布目前牌價，趨勢靠本機快照累積（初期點數少屬正常）
+- 農產品批發價（農業部）：甘藍、青蔥、番茄、洋蔥、馬鈴薯、胡蘿蔔、菠菜、
+  小白菜、香蕉、金鑽鳳梨、番石榴、椪柑近 15 天批發平均價（交易量加權，
+  元/公斤）與本週漲跌；休市日跳過
+- CPI（主計總處）：總指數、食物、蔬菜、水果、蛋類、外食費、居住、房租、
+  水電燃氣、電費、交通及通訊、油料費近 25 個月指數與年增率（基期 110年=100）
+- 民生籃子估算 demo：自訂公斤數 × 批發價估算籃子成本與本週變化（非零售價）
+- 漲幅警示 demo：本機訂閱門檻、本機判讀（已觸發／未觸發／無法判讀）
+- CSV 匯出、雙語 UI、Telegram 推播範例（`telegram/`）、AI Agent SKILL/API/MCP 說明
+
+### 資料來源（2026-12-26 實測免金鑰）
+| 資料 | 來源 | 實測 |
+|---|---|---|
+| 中油牌價 | `vipmbr.cpc.com.tw/openData/MainProdListPrice`（data.gov.tw 6339） | 200，95無鉛 32.7 元/公升，生效 2026-12-21 |
+| 農產品批發價 | `data.moa.gov.tw` FarmTransData | 200，單次上限約 9999 列，以 3 天一窗抓近 15 天 |
+| CPI | `ws.dgbas.gov.tw` pr0101a1m.xml（data.gov.tw 6019） | 200，約 15.8MB，最新 2026-11，快取 12 小時 |
+| 雞蛋/畜產零售價、電價/水價 | 未串接 | 未找到穩定免金鑰來源，僅官方連結，不假造 |
+
+### 快速開始
+```bash
+cargo run --release        # http://127.0.0.1:8929（免金鑰）
+```
+或下載 Release binary 直接執行。systemd socket activation 範例見 `systemd/`
+（閒置 600 秒自動退出，`IDLE_TIMEOUT_SECS=0` 可停用）。
+
+### 誠實邊界
+- 非官方工具，正式數值以中油、農業部、主計總處公布為準
+- 批發價不是零售價；籃子與警示皆為 demo，不是超市總價或官方通知
+- 抓取失敗/資料不足一律「無法判讀」；快取會標示狀態與抓取時間，不冒充即時
+- 本機 127.0.0.1 無登入，勿直接公開至網際網路
+
+Creator: HHHuang。相關專案見 [台灣水資源開放系列](https://github.com/thorughbred78ai-svg/taiwan-water-open-series)。
+
+## English
+
+Are things getting more expensive? This platform puts three keyless official
+open datasets on one page: CPC fuel list prices, MOA wholesale produce prices
+and DGBAS CPI — current prices, trend charts, weekly changes, a living-basket
+estimate (demo), CSV export and price-rise alert subscriptions (demo).
+Anything that cannot be fetched is shown as "unknown", never fabricated.
+
+### Features
+- CPC list prices: 98/95/92 unleaded, ethanol gasoline, premium diesel and
+  more, with effective dates; CPC publishes current prices only, so the trend
+  is accumulated local snapshots
+- MOA wholesale produce: cabbage, scallions, tomato, onion, potato, carrot,
+  spinach, bok choy, banana, golden pineapple, guava and ponkan over the last
+  15 days (volume-weighted NT$/kg) with weekly changes; closed-market days skipped
+- DGBAS CPI: all items, food, vegetables, fruit, eggs, dining out, housing,
+  rent, utilities, electricity, transport/communication and motor fuel over
+  25 months with YoY rates (base 2021=100)
+- Living basket demo: your kilograms times wholesale prices (not retail)
+- Price-rise alert demo: local subscriptions evaluated locally
+  (triggered / not triggered / unknown)
+- CSV export, bilingual UI, Telegram example (`telegram/`), SKILL/API/MCP docs
+
+### Data sources (probed keyless, 2026-12-26)
+| Data | Source | Probe |
+|---|---|---|
+| CPC fuel | `vipmbr.cpc.com.tw/openData/MainProdListPrice` (data.gov.tw 6339) | 200; 95 unleaded NT$32.7/litre, effective 2026-12-21 |
+| Wholesale produce | `data.moa.gov.tw` FarmTransData | 200; ~9999-row cap, fetched in 3-day windows over 15 days |
+| CPI | `ws.dgbas.gov.tw` pr0101a1m.xml (data.gov.tw 6019) | 200; ~15.8MB, latest 2026-11, cached 12h |
+| Egg/livestock retail, electricity/water tariffs | Not connected | No stable keyless source found; official links only |
+
+### Quick start
+```bash
+cargo run --release        # http://127.0.0.1:8929 (no key needed)
+```
+Or run the Release binary. See `systemd/` for socket activation
+(idle-exit after 600s; `IDLE_TIMEOUT_SECS=0` disables).
+
+### Honest limits
+- Unofficial tool; official CPC, MOA and DGBAS publications prevail
+- Wholesale is not retail; basket and alerts are demos, not a supermarket
+  total or an official notification service
+- Fetch failures or insufficient data are always "unknown"; caches are
+  labelled with status and fetch time, never passed off as live
+- Binds 127.0.0.1 with no login; do not expose directly to the internet
+
+Creator: HHHuang. See also the [Taiwan Water Open Series](https://github.com/thorughbred78ai-svg/taiwan-water-open-series).

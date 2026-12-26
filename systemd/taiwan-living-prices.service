@@ -1,0 +1,14 @@
+[Unit]
+Description=Taiwan Living Prices (Rust axum)
+After=network.target
+
+[Service]
+Environment=MIMALLOC_ARENA_EAGER_COMMIT=0 MIMALLOC_PURGE_DELAY=0
+Environment=IDLE_TIMEOUT_SECS=600
+ExecStart=/home/thoroughbred78/projects/taiwan-living-prices/target/release/taiwan-living-prices
+WorkingDirectory=/home/thoroughbred78/projects/taiwan-living-prices
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
