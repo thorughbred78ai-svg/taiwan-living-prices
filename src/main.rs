@@ -143,7 +143,7 @@ fn taipei_date(offset_days: i64) -> (String, String) {
     (format!("{y:04}-{m:02}-{d:02}"), format!("{}.{m:02}.{d:02}", y - 1911))
 }
 
-/// "115.12.26" (ROC) -> "2026-12-26"; None if unparseable
+/// "115.12.26" (ROC) -> "2026-12-26"; None if unparsable
 fn roc_to_iso(s: &str) -> Option<String> {
     let p: Vec<i64> = s.trim().split('.').filter_map(|x| x.parse().ok()).collect();
     if p.len() != 3 || p[0] < 1 || !(1..=12).contains(&p[1]) || !(1..=31).contains(&p[2]) {
