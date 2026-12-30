@@ -30,8 +30,7 @@
 // 上游抓取以系統 curl 子程序進行（與同系列專案一致）。
 
 #[cfg(feature = "mimalloc")]
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+service_core::define_global_allocator!();
 
 use axum::{
     extract::{Query, State},
@@ -114,26 +113,11 @@ fn now_epoch() -> i64 {
 
 /// days since Unix epoch -> (y,m,d) civil (Howard Hinnant algorithm)
 fn civil_from_days(z0: i64) -> (i64, u32, u32) {
-    let z = z0 + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
+    tw_data_utils::civil_from_days(z0)
 }
 
 fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
-    let yy = if m <= 2 { y - 1 } else { y };
-    let era = if yy >= 0 { yy } else { yy - 399 } / 400;
-    let yoe = yy - era * 400;
-    let mp = if m > 2 { m - 3 } else { m + 9 } as i64;
-    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146097 + doe - 719468
+    tw_data_utils::days_from_civil(y, m, d)
 }
 
 /// Taipei (UTC+8) date `offset_days` from today: (iso "2026-12-26", roc "115.12.26")
@@ -180,11 +164,7 @@ fn round2(v: f64) -> f64 {
 }
 
 fn csv_escape(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
-    }
+    tw_data_utils::csv_escape(s)
 }
 
 fn data_dir() -> std::path::PathBuf {
@@ -976,14 +956,10 @@ async fn main() {
         .with_state(state.clone());
 
     // systemd socket activation (fd 3) or direct bind 127.0.0.1:8929
-    let listener = if std::env::var("LISTEN_FDS").map(|v| v != "0").unwrap_or(false) {
-        use std::os::unix::io::FromRawFd;
-        let std_listener = unsafe { std::net::TcpListener::from_raw_fd(3) };
-        if let Err(e) = std_listener.set_nonblocking(true) { eprintln!("error: socket-activation listener: {e}"); std::process::exit(1); }
-        match tokio::net::TcpListener::from_std(std_listener) { Ok(v) => v, Err(e) => { eprintln!("error: socket-activation listener: {e}"); std::process::exit(1); } }
-    } else {
-        let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8929);
-        match tokio::net::TcpListener::bind(std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"))).await { Ok(v) => v, Err(e) => { eprintln!("error: cannot bind: {e} (address already in use or invalid; set PORT or BIND_ADDR to a free address)"); std::process::exit(1); } }
+    let addr = service_core::bind_from_env(8929);
+    let listener = match service_core::runtime::make_listener(&addr).await {
+        Ok(v) => v,
+        Err(e) => { eprintln!("error: cannot bind {addr}: {e} (address already in use or invalid; set PORT or BIND_ADDR to a free address)"); std::process::exit(1); }
     };
     eprintln!("taiwan-living-prices listening on {:?}", listener.local_addr());
 
