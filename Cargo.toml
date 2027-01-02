@@ -3,7 +3,7 @@ name = "taiwan-living-prices"
 version = "1.0.1"
 edition = "2021"
 description = "台灣民生物價平台 / Taiwan living prices: CPC fuel list prices, MOA wholesale produce prices and DGBAS CPI from keyless open data (unofficial)"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 
 [features]
 default = ["mimalloc"]
